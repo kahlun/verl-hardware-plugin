@@ -20,8 +20,8 @@ from typing import Any, Optional
 
 import torch
 
-from .platform_base import PlatformBase
-from .platform_manager import PlatformRegistry
+from verl.plugin.platform.platform_base import PlatformBase
+from verl.plugin.platform.platform_manager import PlatformRegistry
 
 logger = logging.getLogger(__name__)
 
