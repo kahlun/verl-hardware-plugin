@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "verl-xpu"
+version = "0.1.0"
+description = "Intel XPU hardware platform plugin for veRL"
+requires-python = ">=3.10"
+dependencies = ["verl"]
+
+[project.urls]
+Homepage = "https://github.com/kahlun/verl-hardware-plugin"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["verl_xpu*"]
