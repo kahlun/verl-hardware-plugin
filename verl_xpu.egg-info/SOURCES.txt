@@ -1,8 +1,0 @@
-pyproject.toml
-verl_xpu/__init__.py
-verl_xpu/platform_xpu.py
-verl_xpu.egg-info/PKG-INFO
-verl_xpu.egg-info/SOURCES.txt
-verl_xpu.egg-info/dependency_links.txt
-verl_xpu.egg-info/requires.txt
-verl_xpu.egg-info/top_level.txt
