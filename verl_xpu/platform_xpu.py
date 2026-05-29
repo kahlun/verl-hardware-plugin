@@ -26,7 +26,7 @@ from verl.plugin.platform.platform_manager import PlatformRegistry
 logger = logging.getLogger(__name__)
 
 
-@PlatformRegistry.register(platform="xpu")
+@PlatformRegistry.register(platform="intel")
 class PlatformXPU(PlatformBase):
     """Platform backend for Intel XPU (Arc Pro B-Series / Data Center GPU Max).
 
@@ -53,7 +53,7 @@ class PlatformXPU(PlatformBase):
     def device_module(self) -> ModuleType:
         return torch.xpu
 
-    def is_available(self) -> bool:
+    def is_available(self, use_smi_check=False) -> bool:
         try:
             return hasattr(torch, "xpu") and torch.xpu.is_available()
         except Exception:
@@ -111,6 +111,41 @@ class PlatformXPU(PlatformBase):
         # ZE_AFFINITY_MASK accepts bare device indices (0,1,2,...).
         # ONEAPI_DEVICE_SELECTOR needs "level_zero:N" prefix — avoid for device-restriction.
         return "ZE_AFFINITY_MASK"
+
+    @property
+    def vendor_name(self) -> str:
+        return "intel"
+
+    def ray_resource_name(self) -> str:
+        # Ray's IntelGPUAccelerator registers XPU under the "GPU" resource name.
+        return "GPU"
+
+    def ray_resource_options(self, num_gpus: float) -> dict[str, Any]:
+        return {"num_gpus": num_gpus}
+
+    def ray_noset_envvars(self) -> list[str]:
+        return ["RAY_EXPERIMENTAL_NOSET_ONEAPI_DEVICE_SELECTOR"]
+
+    def rollout_env_vars(self) -> dict[str, str]:
+        # vLLM on XPU: do not noset CUDA_VISIBLE_DEVICES (not applicable),
+        # but disable NCCL NVLS which is CUDA-only.
+        return {"NCCL_NVLS_ENABLE": "0"}
+
+    def is_ipc_supported(self) -> bool:
+        # XPU IPC (SYCL IPC handles) not yet supported in verl weight sync path.
+        # Upstream: https://github.com/intel/torch-xpu-ops/issues/1678
+        return False
+
+    def get_collective_module(self):
+        # XPU weight sync uses the CPU shared-memory path (IPC=False), not the
+        # cupy NCCL communicator path.  Return None so callers fall back cleanly.
+        return None
+
+    def apply_model_patches(self, model_type: str) -> None:
+        # No model-layer patches needed for XPU currently.
+        # Platform-specific vLLM patches are applied separately via xpu_patches.apply()
+        # in vllm_async_server.py at engine init time.
+        pass
 
     # ------------------------------------------------------------------
     # Profiling helpers
