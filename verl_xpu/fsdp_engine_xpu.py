@@ -13,11 +13,11 @@
 # limitations under the License.
 """XPU engine registration for veRL EngineRegistry.
 
-Import this module via engine_config.custom_engine_path to register
-FSDP engine classes for Intel XPU devices without modifying verl core.
-
-Usage in training config:
-    actor_rollout_ref.actor.engine.custom_engine_path: verl_xpu.fsdp_engine_xpu
+Imported by ``verl_xpu/__init__.py``, so ``VERL_USE_EXTERNAL_MODULES=verl_xpu``
+registers these classes automatically. EngineRegistry.get_engine_cls() looks
+up ``device`` alone when no vendor was given at registration time (see
+verl/workers/engine/base.py), so no verl-core changes are needed for this
+lookup to succeed.
 """
 
 from verl.workers.engine import EngineRegistry

@@ -36,9 +36,8 @@ class PlatformXPU(PlatformBase):
     - IPC not supported: XPU uses SYCL IPC handles; the CUDA 8-element tuple
       format would corrupt data. CPU shared memory fallback is used instead.
       Upstream: https://github.com/intel/torch-xpu-ops/issues/1678
-    - vLLM memory check needs patching: Level-Zero context overhead from Ray
-      pre-started workers inflates reported "used" memory. See xpu_patches.py.
-      Upstream: https://github.com/vllm-project/vllm/pull/37149
+    - oneCCL/XCCL does not implement ReduceOp.AVG for all_reduce/reduce_scatter
+      (see is_reduce_avg_supported() below).
     """
 
     # ------------------------------------------------------------------
@@ -143,9 +142,33 @@ class PlatformXPU(PlatformBase):
 
     def apply_model_patches(self, model_type: str) -> None:
         # No model-layer patches needed for XPU currently.
-        # Platform-specific vLLM patches are applied separately via xpu_patches.apply()
-        # in vllm_async_server.py at engine init time.
         pass
+
+    # ------------------------------------------------------------------
+    # Collective communication quirks
+    # ------------------------------------------------------------------
+
+    def is_reduce_avg_supported(self) -> bool:
+        # XCCL (oneCCL) does not implement ReduceOp.AVG for all_reduce/reduce_scatter.
+        # verl core falls back to SUM + manual divide (all_reduce) and calls
+        # model.set_force_sum_reduction_for_comms(True) for FSDP2 when this is False.
+        return False
+
+    # ------------------------------------------------------------------
+    # Attention kernels
+    # ------------------------------------------------------------------
+
+    def attention_utils_module(self) -> Optional[str]:
+        # No dedicated flash-attn-equivalent package for XPU yet (Intel's
+        # SYCL-TLA flash-attention kernel hasn't landed as an importable module
+        # with this interface). Reuse NPU's pure-PyTorch
+        # index_first_axis/pad_input/rearrange/unpad_input (a direct copy of
+        # flash-attn's own bert_padding.py) rather than attention_utils.py's
+        # generic _fallback_* implementations: this is the same code path
+        # validated end-to-end (GRPO/PPO/SFT) on real Intel Arc Pro B-series
+        # hardware. Revisit once a SYCL-TLA-backed module exposing that same
+        # four-function interface ships.
+        return "verl.utils.npu_flash_attn_utils"
 
     # ------------------------------------------------------------------
     # Profiling helpers
@@ -161,6 +184,23 @@ class PlatformXPU(PlatformBase):
 
     def profiler_stop(self) -> None:
         pass
+
+    def profiler_markers(self):
+        from . import itt_profile
+
+        return (
+            itt_profile.mark_start_range,
+            itt_profile.mark_end_range,
+            itt_profile.mark_annotate,
+            itt_profile.marked_timer,
+        )
+
+    def dist_profiler_cls(self, tool: str):
+        if tool != "vtune":
+            return None
+        from .itt_profile import VtuneProfiler
+
+        return VtuneProfiler
 
     # ------------------------------------------------------------------
     # Low-level runtime API

@@ -13,11 +13,17 @@
 # limitations under the License.
 """Intel XPU hardware plugin for veRL.
 
-Registers PlatformXPU with veRL's PlatformRegistry on import.
+Registers PlatformXPU with veRL's PlatformRegistry, and the XPU FSDP engine
+classes with veRL's EngineRegistry, on import.
 Usage:
     VERL_USE_EXTERNAL_MODULES=verl_xpu python3 -m verl.trainer.main_ppo ...
 """
 
+## Import order matters here: PlatformXPU must register with PlatformRegistry
+## before anything imports verl.workers.engine.fsdp.transformer_impl, which
+## calls get_device_name() -> get_platform() at module level and would
+## otherwise permanently cache the wrong (fallback) platform singleton.
 from .platform_xpu import PlatformXPU  # noqa: F401 — triggers @register on import
+from .fsdp_engine_xpu import FSDPEngineWithLMHeadXPU, FSDPEngineWithValueHeadXPU  # noqa: F401 — triggers @register
 
-__all__ = ["PlatformXPU"]
+__all__ = ["FSDPEngineWithLMHeadXPU", "FSDPEngineWithValueHeadXPU", "PlatformXPU"]
