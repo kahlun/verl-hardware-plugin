@@ -26,4 +26,13 @@ Usage:
 from .platform_xpu import PlatformXPU  # noqa: F401 — triggers @register on import
 from .fsdp_engine_xpu import FSDPEngineWithLMHeadXPU, FSDPEngineWithValueHeadXPU  # noqa: F401 — triggers @register
 
+# Backports the verl-project/verl#7917 PlatformBase call sites (attention_utils_module,
+# profiler_markers, is_reduce_avg_supported, dist_profiler_cls) for verl cores that don't
+# have that PR yet, so this plugin doesn't have to wait on it to merge upstream. Must run
+# after PlatformXPU is registered (get_platform() needs a platform to dispatch to) and
+# before any other verl module is imported (see _platform_hooks_compat's docstring).
+from . import _platform_hooks_compat as _platform_hooks_compat
+
+_platform_hooks_compat.apply()
+
 __all__ = ["FSDPEngineWithLMHeadXPU", "FSDPEngineWithValueHeadXPU", "PlatformXPU"]
